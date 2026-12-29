@@ -1,0 +1,74 @@
+"""Run from the repository root with python -m unittest -v test_studio."""
+import runpy
+import struct
+import tempfile
+import unittest
+from pathlib import Path
+
+SRC = Path(__file__).resolve().parent / "ai_asset_studio"
+core = runpy.run_path(str(SRC / "core.py"))
+Queue = core["Queue"]
+arrange = runpy.run_path(str(SRC / "layout.py"))["arrange"]
+
+
+class LayoutTests(unittest.TestCase):
+    def test_row_clearance_uses_deepest_asset(self):
+        items = [("deep", 2, 6), ("short", 4, 2), ("next", 2, 2)]
+        result = arrange(items, gap=1, columns=2)
+        self.assertEqual(result["short"], (5, 1, 0))
+        self.assertEqual(result["next"], (1, 8, 0))
+
+    def test_axis_modes_override_columns(self):
+        items = [("a", 2, 4), ("b", 4, 2)]
+        self.assertEqual(arrange(items, 1, 1, "x")["b"], (5, 1, 0))
+        self.assertEqual(arrange(items, 1, 9, "y")["b"], (2, 6, 0))
+
+    def test_no_offset_and_empty(self):
+        self.assertEqual(arrange([]), {})
+        self.assertEqual(arrange([("a", 2, 3)], mode="none"), {"a": (0, 0, 0)})
+
+
+class QueueTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.image = Path(tmp.name) / "house.png"
+        self.image.write_bytes(b"queue fixture, never decoded")
+        self.q = Queue(Path(tmp.name) / "workspace")
+        self.assertEqual(self.q.add([self.image]), 1)
+        self.job = self.q.jobs[0]
+
+    def test_reopen_preserves_reference_and_skips_duplicates(self):
+        reopened = Queue(self.q.root)
+        self.assertEqual(reopened.add([self.image]), 0)
+        self.assertEqual(reopened.jobs[0]["id"], self.job["id"])
+        self.assertEqual(Path(self.job["reference"]).read_bytes(), self.image.read_bytes())
+
+    def test_same_filename_in_another_folder(self):
+        other = self.image.parent / "other" / self.image.name
+        other.parent.mkdir()
+        other.write_bytes(b"another image")
+        self.assertEqual(self.q.add([other]), 1)
+        self.assertNotEqual(self.job["reference"], self.q.jobs[1]["reference"])
+
+    def test_retry_respects_stage_order(self):
+        stages = self.job["stages"]
+        stages["trellis"]["state"] = "done"
+        stages["scale"]["state"] = "failed"
+        self.q.retry(self.job)
+        self.assertEqual(self.q.eligible("scale"), [self.job])
+        self.assertEqual(self.q.eligible("ultra"), [])
+        self.assertEqual(self.q.eligible("trellis"), [])
+
+    def test_corrupt_scale_invalidates_downstream_only(self):
+        for stage in core["STAGES"]:
+            self.job["stages"][stage]["state"] = "done"
+        # Header fixture tests the queue's length check, not mesh validity.
+        self.q.checkpoint(self.job, "trellis").write_bytes(struct.pack("<4sII", b"glTF", 2, 12))
+        self.q.checkpoint(self.job, "scale").write_bytes(b"truncated")
+        self.job["dimensions"] = [1, 2, 3]
+        self.q.validate_checkpoints()
+        saved = Queue(self.q.root).jobs[0]
+        self.assertIsNone(saved["dimensions"])
+        self.assertEqual([saved["stages"][s]["state"] for s in core["STAGES"]],
+                         ["done", "pending", "pending", "pending"])
