@@ -51,6 +51,28 @@ class QueueTests(unittest.TestCase):
         self.assertEqual(self.q.add([other]), 1)
         self.assertNotEqual(self.job["reference"], self.q.jobs[1]["reference"])
 
+    def test_add_reports_skipped_paths(self):
+        new = self.image.parent / "tree.png"
+        new.write_bytes(b"new image")
+        text = self.image.parent / "notes.txt"
+        text.write_text("not an image", encoding="utf-8")
+        missing = self.image.parent / "missing.png"
+        result = self.q.add([new, new, text, missing])
+        self.assertIsInstance(result, int)
+        self.assertEqual(result, 1)
+        self.assertEqual((result.added, result.duplicates, result.unsupported, result.missing),
+                         (1, 1, 1, 1))
+        self.assertEqual(len(self.q.jobs), 2)
+        self.assertEqual(result.summary(),
+                         "Added 1 image(s); skipped 1 duplicate, 1 unsupported, 1 missing.")
+        self.assertNotIn(str(self.image.parent), result.summary())
+
+        fresh = self.image.parent / "bush.png"
+        fresh.write_bytes(b"fresh image")
+        clean = self.q.add([fresh])
+        self.assertEqual(clean, 1)
+        self.assertEqual(clean.summary(), "Added 1 image(s).")
+
     def test_retry_respects_stage_order(self):
         stages = self.job["stages"]
         stages["trellis"]["state"] = "done"
