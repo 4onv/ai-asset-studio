@@ -1,0 +1,11 @@
+schema_version = "1.0.0"
+id = "ai_asset_studio"
+version = "0.4.0"
+name = "AI Asset Studio"
+tagline = "Stage-wise local AI asset batches and layout"
+maintainer = "AI Asset Studio"
+type = "add-on"
+blender_version_min = "4.3.0"
+license = ["SPDX:GPL-3.0-or-later"]
+[permissions]
+files = "Read local inputs and code; save checkpoints and logs"
