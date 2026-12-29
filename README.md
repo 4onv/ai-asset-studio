@@ -4,6 +4,14 @@
 
 Queue reference images in Blender, generate textured meshes with a local TRELLIS Studio installation, and arrange the results in a grid or along an axis. Save a combined Blender scene or export a selected asset as FBX.
 
+[Download the Blender add-on](https://github.com/LordLoneWolf/ai-asset-studio/releases/download/v0.4.0-alpha.1/ai_asset_studio-0.4.0.zip) · [First run](#first-run) · [Contribute without a GPU](CONTRIBUTING.md)
+
+![Six miniature buildings shown in a compact grid, a wider grid and one row](layout-demo.gif)
+
+**Try the layout controls.** Set the grid to three columns and change the gap from 0.38 m to 1.48 m. Switch to X axis with a 0.25 m gap to compare all six in one row. Use **Refresh / Arrange Assets** after each change.
+
+These original Blender models demonstrate the layout code. The camera reframes each arrangement. The demo does not show TRELLIS generation.
+
 ## Before installing
 
 This add-on orchestrates external software. It does not include a model, Python runtime or inference engine. Install [TRELLIS Studio](https://github.com/yoslo59/TRELLIS-Studio) separately and verify that it can generate a model on its own. The development setup used Studio revision `40afd6d7eeec0f6cbfddb878d318a1d8dc261478` and [Microsoft TRELLIS.2-4B](https://github.com/microsoft/TRELLIS.2). Each dependency has its own license and requirements.
