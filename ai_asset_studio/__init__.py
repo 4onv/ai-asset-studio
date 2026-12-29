@@ -66,8 +66,8 @@ class AIAS_OT_add_images(Operator):
                 raise RuntimeError("Stop the queue before adding images.")
             q = queue(context)
             s = conf(context)
-            n = q.add([Path(self.directory)/f.name for f in self.files], s.quality, s.views)
-            self.report({'INFO'}, f"Added {n} image(s).")
+            result = q.add([Path(self.directory)/f.name for f in self.files], s.quality, s.views)
+            self.report({'INFO'}, result.summary())
             return {'FINISHED'}
         except Exception as e:
             self.report({'ERROR'}, str(e))
@@ -90,10 +90,10 @@ class AIAS_OT_add_folder(Operator):
                 raise RuntimeError("Stop the queue before adding images.")
             folder = Path(self.directory)
             paths = folder.rglob("*") if self.recursive else folder.iterdir()
-            images = sorted(p for p in paths if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS)
+            files = sorted(p for p in paths if p.is_file())
             s = conf(context)
-            n = queue(context).add(images, s.quality, s.views)
-            self.report({'INFO'}, f"Added {n} image(s).")
+            result = queue(context).add(files, s.quality, s.views)
+            self.report({'INFO'}, result.summary())
             return {'FINISHED'}
         except Exception as e:
             self.report({'ERROR'}, str(e))
