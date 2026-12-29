@@ -14,6 +14,36 @@ DEFAULT_ROOT = r"E:\AI\AIAssetStudio-Trellis" if os.name == "nt" else str(Path.h
 STAGE_FILE = {s: f"{i+1:02d}_{s}.glb" for i, s in enumerate(STAGES)}
 
 
+class AddResult(int):
+    """Number of added images plus counts of the paths that were skipped.
+
+    The value is the added count as an ``int``, so callers that only use the
+    return value as a number keep working.
+    """
+
+    def __new__(cls, added=0, duplicates=0, unsupported=0, missing=0):
+        value = super().__new__(cls, added)
+        value.added = added
+        value.duplicates = duplicates
+        value.unsupported = unsupported
+        value.missing = missing
+        return value
+
+    def summary(self):
+        """Return a short report without file paths."""
+        text = f"Added {self.added} image(s)"
+        skipped = []
+        if self.duplicates:
+            skipped.append(f"{self.duplicates} duplicate")
+        if self.unsupported:
+            skipped.append(f"{self.unsupported} unsupported")
+        if self.missing:
+            skipped.append(f"{self.missing} missing")
+        if skipped:
+            text += "; skipped " + ", ".join(skipped)
+        return text + "."
+
+
 def save_json(path, value):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -82,11 +112,18 @@ class Queue:
 
     def add(self, paths, quality="balanced", views=1):
         existing = {os.path.normcase(j["source"]) for j in self.jobs}
-        count = 0
+        added = duplicates = unsupported = missing = 0
         for p in paths:
             p = Path(p).expanduser().resolve()
             key = os.path.normcase(str(p))
-            if not p.is_file() or p.suffix.lower() not in IMAGE_EXTENSIONS or key in existing:
+            if not p.exists():
+                missing += 1
+                continue
+            if not p.is_file() or p.suffix.lower() not in IMAGE_EXTENSIONS:
+                unsupported += 1
+                continue
+            if key in existing:
+                duplicates += 1
                 continue
             uid = uuid.uuid4().hex[:12]
             reference = self.root / "assets" / (safe_name(p.stem) + "_" + uid) / ("reference" + p.suffix.lower())
@@ -99,9 +136,9 @@ class Queue:
                 "dimensions": None, "created": time.time()
             })
             existing.add(key)
-            count += 1
+            added += 1
         self.save()
-        return count
+        return AddResult(added, duplicates, unsupported, missing)
 
     def job_dir(self, job):
         return self.root / "assets" / (job["name"] + "_" + job["id"])
