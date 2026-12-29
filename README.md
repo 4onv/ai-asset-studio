@@ -1,0 +1,43 @@
+# AI Asset Studio
+
+**0.4.0 alpha · Blender · Windows**
+
+Queue reference images in Blender, generate textured meshes with a local TRELLIS Studio installation, and arrange the results in a grid or along an axis. Save a combined Blender scene or export a selected asset as FBX.
+
+## Before installing
+
+This add-on orchestrates external software. It does not include a model, Python runtime or inference engine. Install [TRELLIS Studio](https://github.com/yoslo59/TRELLIS-Studio) separately and verify that it can generate a model on its own. The development setup used Studio revision `40afd6d7eeec0f6cbfddb878d318a1d8dc261478` and [Microsoft TRELLIS.2-4B](https://github.com/microsoft/TRELLIS.2). Each dependency has its own license and requirements.
+
+The current adapter expects Windows and a folder named `TRELLIS-Studio` containing `.venv/Scripts/python.exe`, `worker.py`, `engine/trellis2` and `models/trellis2/pipeline.json` with the required weights. The Microsoft model repository alone does not provide the Studio worker.
+
+## First run
+
+1. Use the installable ZIP from Releases, or build it from this repository with Python 3 using `python package_addon.py`.
+2. In Blender Preferences, use **Install from Disk** and select `ai_asset_studio-0.4.0.zip`. Enable AI Asset Studio.
+3. In the 3D Viewport, press **N** and open **AI Studio**. Set **Workspace** to a new writable folder. Keep legacy SAM queues separate.
+4. Set **AI installations** to the parent of `TRELLIS-Studio`. Click **Connect Installed Backends**. Only TRELLIS needs to be configured for the default mode.
+5. Keep **TRELLIS only** enabled. Choose **Fast** before adding a single image. Click **Start Batch**. Inspect the preview and the asset folder for `01_trellis.glb`.
+
+| Preset | Generation resolution | Triangle target | Texture size |
+| --- | ---: | ---: | ---: |
+| Fast | 512 | 50,000 | 1024 |
+| Balanced | 512 | 120,000 | 2048 |
+| High | 1024 | 300,000 | 2048 |
+
+Targets are approximate. Direct outputs use a nominal height of one metre. Check scale before production use. Each asset starts a separate Studio process. Pause and stop take effect between assets.
+
+## Validation and limitations
+
+On Windows with Blender 5.1.1 and an RTX 4060 Ti 16 GB, a separate Fast worker run produced a 49,870-triangle mesh. Blender imported the result with two 1K textures and exported FBX and a combined scene. The complete button-to-export workflow and higher presets still need independent testing. The manifest minimum is Blender 4.3.
+
+Disabling TRELLIS-only mode enables experimental RealScale, UltraShape and Hunyuan Paint stages. These require separate local integrations, including the SAM runtime for UltraShape. Single-view painting has previously failed. Use the default mode for initial testing.
+
+## Privacy and troubleshooting
+
+Use trusted backend directories and workspaces. The add-on executes local Python scripts configured there. The public build excludes the source collector. See [third-party notices](THIRD_PARTY.md) before enabling optional backends.
+
+For bug reports include Blender version, GPU, Studio revision, preset and a redacted error excerpt from the worker log.
+
+## License
+
+The add-on is distributed under GPL-3.0-or-later. See [LICENSE](LICENSE).
